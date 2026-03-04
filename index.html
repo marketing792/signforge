@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignForge — Firmas Empresariales</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --ink: #0c0c12;
+  --paper: #f4f2ed;
+  --accent: #e84f0a;
+  --accent-dim: #c24108;
+  --muted: #8c8a84;
+  --surface: #ffffff;
+  --border: #e0dbd2;
+  --success: #16a34a;
+  --warn: #d97706;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--paper);color:var(--ink);}
+
+/* ── SCREENS ── */
+.screen{display:none;min-height:100vh;}
+.screen.active{display:flex;}
+
+/* ══════════════════════════════
+   LOGIN SCREEN
+══════════════════════════════ */
+#loginScreen{
+  flex-direction:row;
+}
+.login-left{
+  width:52%;
+  background:var(--ink);
+  display:flex;flex-direction:column;
+  justify-content:space-between;
+  padding:48px;
+  position:relative;
+  overflow:hidden;
+}
+.login-left::before{
+  content:'';
+  position:absolute;top:-120px;right:-120px;
+  width:500px;height:500px;
+  border-radius:50%;
+  background:radial-gradient(circle, rgba(232,79,10,0.18) 0%, transparent 70%);
+  pointer-events:none;
+}
+.login-left::after{
+  content:'';
+  position:absolute;bottom:-80px;left:-80px;
+  width:350px;height:350px;
+  border-radius:50%;
+  background:radial-gradient(circle, rgba(232,79,10,0.1) 0%, transparent 70%);
+  pointer-events:none;
+}
+.login-brand{
+  font-family:'Syne',sans-serif;
+  font-size:26px;font-weight:800;
+  color:#f4f2ed;letter-spacing:-0.5px;
+}
+.login-brand span{color:var(--accent);}
+.login-tagline{
+  font-size:42px;font-weight:300;
+  color:rgba(244,242,237,0.9);
+  line-height:1.2;
+  font-family:'Syne',sans-serif;
+  letter-spacing:-1px;
+  position:relative;z-index:1;
+}
+.login-tagline strong{color:var(--accent);font-weight:800;}
+.login-features{
+  display:flex;flex-direction:column;gap:14px;
+  position:relative;z-index:1;
+}
+.login-feat{
+  display:flex;align-items:center;gap:12px;
+  font-size:13px;color:rgba(244,242,237,0.7);
+}
+.login-feat-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--accent);flex-shrink:0;
+}
+
+.login-right{
+  flex:1;
+  display:flex;align-items:center;justify-content:center;
+  padding:48px;
+}
+.login-box{
+  width:100%;max-width:380px;
+}
+.login-title{
+  font-family:'Syne',sans-serif;
+  font-size:26px;font-weight:800;
+  margin-bottom:6px;
+}
+.login-sub{
+  font-size:14px;color:var(--muted);margin-bottom:36px;
+}
+.auth-tabs{
+  display:flex;gap:0;
+  background:var(--paper);
+  border-radius:10px;
+  padding:4px;
+  margin-bottom:28px;
+}
+.auth-tab{
+  flex:1;text-align:center;
+  padding:9px;border-radius:7px;
+  font-size:13px;font-weight:500;
+  cursor:pointer;border:none;background:transparent;
+  color:var(--muted);transition:all .2s;
+  font-family:'DM Sans',sans-serif;
+}
+.auth-tab.active{background:white;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08);}
+
+.form-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+.form-label{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.4px;text-transform:uppercase;}
+.form-input{
+  font-family:'DM Sans',sans-serif;
+  font-size:14px;padding:12px 14px;
+  border:1.5px solid var(--border);border-radius:10px;
+  background:white;color:var(--ink);outline:none;
+  transition:border-color .2s;width:100%;
+}
+.form-input:focus{border-color:var(--accent);}
+
+.btn-auth{
+  width:100%;padding:13px;border:none;border-radius:10px;
+  font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;
+  cursor:pointer;transition:all .2s;margin-top:8px;
+  background:var(--accent);color:white;
+}
+.btn-auth:hover{background:var(--accent-dim);transform:translateY(-1px);}
+.btn-auth:disabled{opacity:.6;cursor:not-allowed;transform:none;}
+
+.auth-error{
+  background:#fef2f2;border:1px solid #fecaca;
+  border-radius:8px;padding:10px 14px;
+  font-size:12px;color:#dc2626;margin-top:10px;display:none;
+}
+.auth-success{
+  background:#f0fdf4;border:1px solid #bbf7d0;
+  border-radius:8px;padding:10px 14px;
+  font-size:12px;color:#16a34a;margin-top:10px;display:none;
+}
+
+/* ══════════════════════════════
+   MAIN APP SCREEN
+══════════════════════════════ */
+#appScreen{flex-direction:column;}
+
+/* HEADER */
+.app-header{
+  background:var(--ink);
+  padding:0 36px;
+  display:flex;align-items:center;justify-content:space-between;
+  height:58px;
+  position:sticky;top:0;z-index:200;
+  flex-shrink:0;
+}
+.app-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;color:var(--paper);letter-spacing:-.5px;}
+.app-logo span{color:var(--accent);}
+.header-center{display:flex;gap:3px;background:rgba(255,255,255,.07);border-radius:9px;padding:3px;}
+.nav-tab{
+  font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;
+  color:rgba(244,242,237,.55);padding:7px 16px;border-radius:6px;
+  cursor:pointer;border:none;background:transparent;transition:all .2s;
+}
+.nav-tab.active{background:var(--accent);color:white;}
+.header-right{display:flex;align-items:center;gap:12px;}
+.user-pill{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,.08);
+  border-radius:20px;padding:5px 12px 5px 6px;
+}
+.user-avatar{
+  width:26px;height:26px;border-radius:50%;
+  background:var(--accent);color:white;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;
+}
+.user-email{font-size:12px;color:rgba(244,242,237,.7);}
+.btn-logout{
+  font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;
+  padding:6px 12px;border-radius:7px;cursor:pointer;border:none;
+  background:rgba(255,255,255,.08);color:rgba(244,242,237,.7);transition:all .2s;
+}
+.btn-logout:hover{background:rgba(255,255,255,.15);color:white;}
+
+/* APP BODY */
+.app-body{flex:1;display:grid;grid-template-columns:420px 1fr;min-height:0;}
+
+/* PANEL */
+.panel{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;padding:24px;}
+.panel-section{margin-bottom:24px;}
+.section-label{
+  font-family:'Syne',sans-serif;font-size:10px;font-weight:700;
+  letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);
+  margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);
+}
+
+/* Fields */
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:9px;}
+.field-row.full{grid-template-columns:1fr;}
+.field{display:flex;flex-direction:column;gap:4px;}
+label{font-size:11px;font-weight:500;color:var(--muted);}
+input[type=text],input[type=email],input[type=tel],input[type=url],select,textarea{
+  font-family:'DM Sans',sans-serif;font-size:13px;padding:8px 11px;
+  border:1.5px solid var(--border);border-radius:8px;
+  background:var(--paper);color:var(--ink);outline:none;
+  transition:border-color .2s;width:100%;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);}
+textarea{resize:vertical;min-height:56px;}
+
+/* Colors */
+.color-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;}
+.color-swatch{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .15s,border-color .15s;}
+.color-swatch.active,.color-swatch:hover{transform:scale(1.2);border-color:var(--ink);}
+
+/* Templates */
+.template-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.template-card{border:2px solid var(--border);border-radius:10px;padding:9px 7px;cursor:pointer;transition:all .2s;text-align:center;}
+.template-card.active{border-color:var(--accent);background:#fff5f0;}
+.template-thumb{width:100%;height:36px;border-radius:4px;margin-bottom:5px;}
+.template-name{font-size:10px;font-weight:500;color:var(--muted);}
+
+/* Toggle */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;}
+.toggle-label{font-size:13px;}
+.toggle{width:36px;height:20px;background:var(--border);border-radius:20px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;}
+.toggle.on{background:var(--accent);}
+.toggle::after{content:'';width:16px;height:16px;background:white;border-radius:50%;position:absolute;top:2px;left:2px;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.15);}
+.toggle.on::after{transform:translateX(16px);}
+
+/* Upload */
+.upload-zone{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;cursor:pointer;transition:all .2s;background:var(--paper);position:relative;}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:#fff8f5;}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:none;padding:0;}
+.upload-icon{font-size:22px;margin-bottom:4px;}
+.upload-label{font-size:12px;font-weight:600;margin-bottom:2px;}
+.upload-hint{font-size:11px;color:var(--muted);}
+
+.logo-preview-wrap{display:none;align-items:center;gap:12px;margin-bottom:10px;}
+.logo-preview-box{width:90px;height:44px;border:1.5px solid var(--border);border-radius:7px;background:var(--paper);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;}
+.logo-preview-box img{max-width:100%;max-height:100%;object-fit:contain;}
+.logo-size-row{display:none;align-items:center;gap:8px;margin-top:6px;}
+input[type=range]{flex:1;accent-color:var(--accent);}
+
+.photo-upload{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+.photo-preview{width:54px;height:54px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;font-size:20px;}
+.photo-preview img{width:100%;height:100%;object-fit:cover;}
+.photo-btn{font-family:'DM Sans',sans-serif;font-size:12px;padding:6px 12px;border:1.5px solid var(--border);border-radius:7px;background:transparent;cursor:pointer;transition:all .2s;}
+.photo-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+/* PREVIEW */
+.preview-area{padding:32px;display:flex;flex-direction:column;gap:20px;overflow-y:auto;}
+.preview-canvas{background:white;border-radius:12px;box-shadow:0 2px 20px rgba(0,0,0,.07),0 0 0 1px rgba(0,0,0,.04);padding:28px;min-height:150px;}
+
+/* BUTTONS */
+.btn{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;padding:10px 18px;border-radius:8px;cursor:pointer;border:none;transition:all .2s;display:inline-flex;align-items:center;gap:6px;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.btn-primary{background:var(--ink);color:white;}
+.btn-primary:hover:not(:disabled){background:#1a1a24;transform:translateY(-1px);}
+.btn-accent{background:var(--accent);color:white;}
+.btn-accent:hover:not(:disabled){background:var(--accent-dim);transform:translateY(-1px);}
+.btn-outline{background:transparent;color:var(--ink);border:1.5px solid var(--border);}
+.btn-outline:hover:not(:disabled){border-color:var(--ink);}
+.btn-green{background:#16a34a;color:white;}
+.btn-green:hover:not(:disabled){background:#15803d;}
+.btn-success{background:var(--success);color:white;}
+.btn-danger{background:#dc2626;color:white;}
+.action-bar{display:flex;gap:8px;flex-wrap:wrap;}
+
+/* Code */
+.code-output{display:none;background:#0c0c12;border-radius:12px;padding:18px;position:relative;}
+.code-output.visible{display:block;}
+.code-lang{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;color:var(--accent);text-transform:uppercase;margin-bottom:10px;}
+.code-block{font-family:'Courier New',monospace;font-size:11px;line-height:1.6;color:#c9e0ff;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow-y:auto;}
+.copy-btn{position:absolute;top:14px;right:14px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;padding:5px 12px;background:rgba(255,255,255,.1);color:white;border:1px solid rgba(255,255,255,.15);border-radius:6px;cursor:pointer;transition:background .2s;}
+.copy-btn:hover{background:rgba(255,255,255,.2);}
+
+/* Share */
+.share-box{display:none;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:20px;}
+.share-box.visible{display:block;}
+.share-link-row{display:flex;gap:8px;margin:10px 0;}
+.share-link-row input{flex:1;font-size:12px;}
+
+/* ── MANAGE VIEW ── */
+.manage-view{display:none;padding:36px;overflow-y:auto;}
+.manage-view.active{display:block;}
+
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px;}
+.stat-card{background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:18px;}
+.stat-val{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;margin-bottom:2px;}
+.stat-label{font-size:12px;color:var(--muted);}
+
+.sig-card{background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:20px;margin-bottom:14px;transition:box-shadow .2s;}
+.sig-card:hover{box-shadow:0 4px 20px rgba(0,0,0,.07);}
+.sig-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;}
+.sig-card-name{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;}
+.sig-card-meta{font-size:12px;color:var(--muted);margin-top:2px;}
+.badge{font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;padding:3px 9px;border-radius:20px;}
+.badge-active{background:#dcfce7;color:#166534;}
+.badge-promo{background:#fff7ed;color:#c2410c;}
+
+.banner-edit-area{background:var(--paper);border:1.5px dashed var(--border);border-radius:9px;padding:14px;margin-top:10px;}
+.banner-row{display:flex;gap:8px;margin-bottom:8px;}
+.banner-row input{flex:1;}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(12,12,18,.65);z-index:500;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border-radius:16px;padding:28px;width:700px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,.25);animation:mIn .25s cubic-bezier(.34,1.56,.64,1);}
+@keyframes mIn{from{transform:scale(.92) translateY(14px);opacity:0;}to{transform:scale(1) translateY(0);opacity:1;}}
+.modal-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;}
+.modal-title{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;}
+.modal-close{width:30px;height:30px;background:var(--paper);border:none;border-radius:7px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;}
+.modal-close:hover{background:var(--border);}
+
+.import-steps{display:flex;margin-bottom:22px;border-bottom:1px solid var(--border);}
+.import-step{flex:1;text-align:center;padding:9px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s;}
+.import-step.active{color:var(--accent);border-bottom-color:var(--accent);}
+.import-step.done{color:var(--success);border-bottom-color:var(--success);}
+
+.mapping-table{width:100%;border-collapse:collapse;}
+.mapping-table th{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);padding:8px 10px;text-align:left;background:var(--paper);border-bottom:1px solid var(--border);}
+.mapping-table td{padding:7px 10px;border-bottom:1px solid var(--border);font-size:12px;}
+
+.preview-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:9px;margin-top:10px;}
+.preview-table{width:100%;border-collapse:collapse;font-size:11px;}
+.preview-table th{background:var(--ink);color:white;padding:7px 11px;text-align:left;font-size:10px;white-space:nowrap;}
+.preview-table td{padding:6px 11px;border-bottom:1px solid var(--border);white-space:nowrap;}
+.preview-table tr:last-child td{border-bottom:none;}
+.preview-table tr:hover td{background:#fff5f0;}
+
+.import-progress{background:var(--paper);border-radius:9px;padding:14px;margin-top:12px;display:none;}
+.progress-bar-wrap{background:var(--border);border-radius:20px;height:5px;margin:7px 0;overflow:hidden;}
+.progress-bar{height:100%;background:var(--accent);border-radius:20px;transition:width .3s;}
+
+.download-tip{background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:9px;padding:13px 15px;margin-bottom:14px;display:flex;align-items:center;gap:12px;}
+
+/* Imported chips */
+.imported-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.imported-chip{background:var(--paper);border:1px solid var(--border);border-radius:20px;padding:4px 11px;font-size:11px;display:flex;align-items:center;gap:5px;cursor:pointer;transition:all .15s;}
+.imported-chip:hover{border-color:var(--accent);background:#fff5f0;}
+.chip-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0;}
+
+/* SAVING INDICATOR */
+.saving-badge{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;transition:opacity .3s;}
+.saving-dot{width:6px;height:6px;border-radius:50%;background:var(--warn);animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--ink);color:white;padding:11px 18px;border-radius:9px;font-size:13px;font-weight:500;transform:translateY(70px);opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);z-index:9999;display:flex;align-items:center;gap:7px;pointer-events:none;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.error{background:#dc2626;}
+
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════
+     LOGIN SCREEN
+═══════════════════════════════════ -->
+<div id="loginScreen" class="screen active">
+  <div class="login-left">
+    <div class="login-brand">Sign<span>Forge</span></div>
+    <div class="login-tagline">Firmas de email<br><strong>profesionales</strong><br>para tu equipo.</div>
+    <div class="login-features">
+      <div class="login-feat"><span class="login-feat-dot"></span>Genera firmas HTML compatibles con Outlook</div>
+      <div class="login-feat"><span class="login-feat-dot"></span>Actualiza cintillos promocionales remotamente</div>
+      <div class="login-feat"><span class="login-feat-dot"></span>Importa equipos completos desde CSV o Excel</div>
+      <div class="login-feat"><span class="login-feat-dot"></span>Logo de marca y foto de perfil por empleado</div>
+    </div>
+  </div>
+  <div class="login-right">
+    <div class="login-box">
+      <div class="login-title">Bienvenido</div>
+      <div class="login-sub">Accede a tu cuenta para gestionar las firmas de tu empresa.</div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchAuthTab('login')">Iniciar sesión</button>
+        <button class="auth-tab" onclick="switchAuthTab('register')">Registrarse</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <div id="loginForm">
+        <div class="form-field">
+          <div class="form-label">Email</div>
+          <input type="email" id="loginEmail" class="form-input" placeholder="tu@empresa.com" onkeydown="if(event.key==='Enter')doLogin()">
+        </div>
+        <div class="form-field">
+          <div class="form-label">Contraseña</div>
+          <input type="password" id="loginPass" class="form-input" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+        </div>
+        <button class="btn-auth" id="loginBtn" onclick="doLogin()">Iniciar sesión</button>
+        <div class="auth-error" id="loginError"></div>
+      </div>
+
+      <!-- REGISTER FORM -->
+      <div id="registerForm" style="display:none;">
+        <div class="form-field">
+          <div class="form-label">Nombre completo</div>
+          <input type="text" id="regName" class="form-input" placeholder="Ana García">
+        </div>
+        <div class="form-field">
+          <div class="form-label">Email</div>
+          <input type="email" id="regEmail" class="form-input" placeholder="tu@empresa.com">
+        </div>
+        <div class="form-field">
+          <div class="form-label">Contraseña</div>
+          <input type="password" id="regPass" class="form-input" placeholder="Mínimo 6 caracteres">
+        </div>
+        <button class="btn-auth" id="registerBtn" onclick="doRegister()">Crear cuenta</button>
+        <div class="auth-error" id="registerError"></div>
+        <div class="auth-success" id="registerSuccess"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     MAIN APP SCREEN
+═══════════════════════════════════ -->
+<div id="appScreen" class="screen">
+
+  <div class="app-header">
+    <div class="app-logo">Sign<span>Forge</span></div>
+    <div class="header-center">
+      <button class="nav-tab active" onclick="switchView('builder')">✦ Crear Firma</button>
+      <button class="nav-tab" onclick="switchView('manage')">⚙ Gestionar</button>
+    </div>
+    <div class="header-right">
+      <div class="user-pill">
+        <div class="user-avatar" id="userAvatar">?</div>
+        <div class="user-email" id="userEmailDisplay">–</div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">Salir</button>
+    </div>
+  </div>
+
+  <div class="app-body" id="appBody">
+    <!-- LEFT PANEL -->
+    <div class="panel" id="builderPanel">
+
+      <!-- TEMPLATE -->
+      <div class="panel-section">
+        <div class="section-label">Plantilla</div>
+        <div class="template-grid">
+          <div class="template-card active" onclick="selectTemplate('modern',this)">
+            <svg class="template-thumb" viewBox="0 0 80 36"><rect width="80" height="36" fill="#f4f2ed"/><circle cx="13" cy="18" r="9" fill="#ddd"/><rect x="27" y="10" width="36" height="4" rx="2" fill="#333"/><rect x="27" y="17" width="24" height="3" rx="1.5" fill="#999"/><rect x="27" y="23" width="28" height="2" rx="1" fill="#bbb"/></svg>
+            <div class="template-name">Moderno</div>
+          </div>
+          <div class="template-card" onclick="selectTemplate('exec',this)">
+            <svg class="template-thumb" viewBox="0 0 80 36"><rect width="80" height="36" fill="#f4f2ed"/><rect x="8" y="7" width="3" height="22" rx="1.5" fill="#333"/><rect x="15" y="9" width="40" height="4" rx="2" fill="#333"/><rect x="15" y="16" width="28" height="3" rx="1.5" fill="#999"/><rect x="15" y="22" width="32" height="2" rx="1" fill="#bbb"/></svg>
+            <div class="template-name">Ejecutivo</div>
+          </div>
+          <div class="template-card" onclick="selectTemplate('minimal',this)">
+            <svg class="template-thumb" viewBox="0 0 80 36"><rect width="80" height="36" fill="#f4f2ed"/><rect x="8" y="9" width="30" height="4" rx="2" fill="#333"/><rect x="8" y="16" width="44" height="3" rx="1.5" fill="#bbb"/><rect x="8" y="22" width="36" height="2" rx="1" fill="#ddd"/><rect x="8" y="28" width="18" height="3" rx="1.5" fill="#555"/></svg>
+            <div class="template-name">Minimal</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLOR -->
+      <div class="panel-section">
+        <div class="section-label">Color Principal</div>
+        <div class="color-row">
+          <div class="color-swatch active" style="background:#e84f0a" onclick="setColor('#e84f0a',this)"></div>
+          <div class="color-swatch" style="background:#1a3a5c" onclick="setColor('#1a3a5c',this)"></div>
+          <div class="color-swatch" style="background:#0f766e" onclick="setColor('#0f766e',this)"></div>
+          <div class="color-swatch" style="background:#7c3aed" onclick="setColor('#7c3aed',this)"></div>
+          <div class="color-swatch" style="background:#be123c" onclick="setColor('#be123c',this)"></div>
+          <div class="color-swatch" style="background:#0c0c12" onclick="setColor('#0c0c12',this)"></div>
+          <input type="color" id="customColor" value="#e84f0a" oninput="setColor(this.value,null)" style="width:26px;height:26px;border-radius:50%;border:none;cursor:pointer;padding:0;overflow:hidden;">
+        </div>
+      </div>
+
+      <!-- BRAND ASSETS -->
+      <div class="panel-section">
+        <div class="section-label">🏷️ Logo de Empresa</div>
+        <div class="logo-preview-wrap" id="logoPreviewWrap">
+          <div class="logo-preview-box"><img id="logoImg" src="" alt="Logo"></div>
+          <div>
+            <div style="font-size:12px;font-weight:600;margin-bottom:5px;" id="logoFileName">logo.png</div>
+            <button class="photo-btn" onclick="removeLogo()">✕ Quitar</button>
+          </div>
+        </div>
+        <div class="upload-zone" id="logoUploadZone">
+          <input type="file" id="logoInput" accept="image/*" onchange="handleLogo(this)">
+          <div class="upload-icon">🖼️</div>
+          <div class="upload-label">Subir logo de marca</div>
+          <div class="upload-hint">PNG transparente recomendado</div>
+        </div>
+        <div class="logo-size-row" id="logoSizeRow">
+          <label style="white-space:nowrap;">Tamaño:</label>
+          <input type="range" id="logoSize" min="40" max="160" value="80" oninput="renderPreview()">
+          <span id="logoSizeVal" style="font-size:11px;color:var(--muted);width:32px;">80px</span>
+        </div>
+      </div>
+
+      <!-- PERSONAL -->
+      <div class="panel-section">
+        <div class="section-label">Datos Personales</div>
+        <div class="photo-upload">
+          <div class="photo-preview" id="photoPreview">👤</div>
+          <div>
+            <div style="font-size:12px;font-weight:500;margin-bottom:4px;">Foto de perfil</div>
+            <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="handlePhoto(this)">
+            <button class="photo-btn" onclick="document.getElementById('photoInput').click()">Subir imagen</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Nombre</label><input type="text" id="firstName" value="Ana García" oninput="renderPreview()"></div>
+          <div class="field"><label>Apellido</label><input type="text" id="lastName" value="" oninput="renderPreview()"></div>
+        </div>
+        <div class="field-row full"><div class="field"><label>Cargo</label><input type="text" id="jobTitle" value="Directora de Marketing" oninput="renderPreview()"></div></div>
+        <div class="field-row full"><div class="field"><label>Empresa</label><input type="text" id="company" value="Acme Corporation" oninput="renderPreview()"></div></div>
+      </div>
+
+      <!-- CONTACT -->
+      <div class="panel-section">
+        <div class="section-label">Contacto</div>
+        <div class="field-row full"><div class="field"><label>Email</label><input type="email" id="email" value="ana@acmecorp.com" oninput="renderPreview()"></div></div>
+        <div class="field-row">
+          <div class="field"><label>Teléfono</label><input type="tel" id="phone" value="+1 787 555-0123" oninput="renderPreview()"></div>
+          <div class="field"><label>Celular</label><input type="tel" id="mobile" value="" oninput="renderPreview()"></div>
+        </div>
+        <div class="field-row full"><div class="field"><label>Sitio Web</label><input type="url" id="website" value="www.acmecorp.com" oninput="renderPreview()"></div></div>
+        <div class="field-row full"><div class="field"><label>Dirección</label><input type="text" id="address" value="" oninput="renderPreview()"></div></div>
+        <div class="field-row">
+          <div class="field"><label>LinkedIn</label><input type="text" id="linkedin" value="" oninput="renderPreview()"></div>
+          <div class="field"><label>Instagram</label><input type="text" id="instagram" value="" oninput="renderPreview()"></div>
+        </div>
+      </div>
+
+      <!-- DISPLAY -->
+      <div class="panel-section">
+        <div class="section-label">Visualización</div>
+        <div class="toggle-row"><span class="toggle-label">Mostrar foto de perfil</span><div class="toggle on" id="togglePhoto" onclick="toggleOpt('Photo',this)"></div></div>
+        <div class="toggle-row"><span class="toggle-label">Mostrar logo de empresa</span><div class="toggle on" id="toggleLogo" onclick="toggleOpt('Logo',this)"></div></div>
+        <div class="toggle-row"><span class="toggle-label">Mostrar redes sociales</span><div class="toggle on" id="toggleSocial" onclick="toggleOpt('Social',this)"></div></div>
+      </div>
+
+      <!-- BANNER -->
+      <div class="panel-section">
+        <div class="section-label">Cintillo Promocional</div>
+        <div class="toggle-row" style="margin-bottom:8px;"><span class="toggle-label">Activar cintillo</span><div class="toggle on" id="toggleBanner" onclick="toggleOpt('Banner',this)"></div></div>
+        <div class="field-row full"><div class="field"><label>Texto del cintillo</label><input type="text" id="bannerText" value="🎉 ¡Oferta especial! 20% de descuento este mes" oninput="renderPreview()"></div></div>
+        <div class="field-row full"><div class="field"><label>URL del enlace</label><input type="url" id="bannerUrl" value="" oninput="renderPreview()"></div></div>
+      </div>
+
+      <!-- ID -->
+      <div class="panel-section">
+        <div class="section-label">Identificador</div>
+        <div class="field-row full"><div class="field"><label>Nombre clave de la firma</label><input type="text" id="sigId" value="firma-ana-marketing"></div></div>
+      </div>
+
+    </div><!-- /panel -->
+
+    <!-- PREVIEW AREA -->
+    <div class="preview-area" id="previewArea">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);">Vista previa en tiempo real</div>
+        <div class="saving-badge" id="savingBadge" style="opacity:0;"><div class="saving-dot"></div> Guardando…</div>
+      </div>
+
+      <div class="preview-canvas" id="previewCanvas"></div>
+
+      <div class="action-bar">
+        <button class="btn btn-accent" onclick="generateCode()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Código HTML
+        </button>
+        <button class="btn btn-primary" onclick="saveSignature()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          Guardar firma
+        </button>
+        <button class="btn btn-green" onclick="openImportModal()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Importar perfiles
+        </button>
+        <button class="btn btn-outline" onclick="toggleBox('outlookBox')">📋 Outlook</button>
+      </div>
+
+      <div class="code-output" id="codeOutput">
+        <div class="code-lang">HTML · Outlook Compatible</div>
+        <button class="copy-btn" onclick="copyCode()">Copiar</button>
+        <pre class="code-block" id="codeBlock"></pre>
+      </div>
+
+      <div id="outlookBox" style="display:none;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:20px;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px;margin-bottom:12px;">📌 Cómo insertar en Outlook</div>
+        <ol style="font-size:13px;line-height:2.1;color:#444;padding-left:18px;">
+          <li>Outlook → <strong>Archivo → Opciones → Correo → Firmas → Nueva</strong></li>
+          <li>En el editor haz clic en <strong>"Editar código fuente" (&lt;/&gt;)</strong></li>
+          <li>Pega el <strong>código HTML</strong> y haz clic en Aceptar</li>
+          <li>Asigna la firma a mensajes nuevos y respuestas</li>
+        </ol>
+        <div style="margin-top:10px;padding:9px 13px;background:#fff5f0;border-radius:7px;font-size:12px;color:#c2410c;">⚡ El cintillo se actualiza automáticamente — no necesitas editar la firma para cambiar promos.</div>
+      </div>
+
+      <div id="importedChipsArea" style="display:none;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:18px;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px;margin-bottom:4px;">👥 Perfiles importados</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Clic en un perfil para cargarlo y generar su firma.</div>
+        <div class="imported-chips" id="importedChips"></div>
+      </div>
+
+    </div><!-- /preview-area -->
+
+    <!-- MANAGE VIEW (full width) -->
+    <div class="manage-view" id="manageView">
+      <div style="max-width:860px;margin:0 auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+          <div>
+            <div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;">Panel de Gestión</div>
+            <div style="font-size:13px;color:var(--muted);margin-top:2px;">Todas las firmas guardadas en tu cuenta</div>
+          </div>
+          <button class="btn btn-accent" onclick="loadSignatures()">↺ Actualizar</button>
+        </div>
+
+        <div class="stats-row" id="statsRow">
+          <div class="stat-card"><div class="stat-val" id="statTotal">–</div><div class="stat-label">Firmas totales</div></div>
+          <div class="stat-card"><div class="stat-val" id="statPromo">–</div><div class="stat-label">Con cintillo activo</div></div>
+          <div class="stat-card"><div class="stat-val" id="statTemplates">–</div><div class="stat-label">Plantillas usadas</div></div>
+          <div class="stat-card"><div class="stat-val" id="statToday">–</div><div class="stat-label">Creadas hoy</div></div>
+        </div>
+
+        <div id="sigCardContainer"></div>
+        <div id="manageEmpty" style="padding:32px;background:var(--surface);border:1.5px dashed var(--border);border-radius:12px;text-align:center;color:var(--muted);font-size:13px;">
+          No tienes firmas guardadas aún. Crea una desde el editor.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /app-body -->
+</div><!-- /appScreen -->
+
+<!-- IMPORT MODAL -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">📂 Importar Perfiles</div>
+        <div style="font-size:13px;color:var(--muted);margin-top:3px;">Sube CSV o Excel con los datos de tu equipo</div>
+      </div>
+      <button class="modal-close" onclick="closeImportModal()">✕</button>
+    </div>
+    <div class="import-steps">
+      <div class="import-step active" id="step1tab">1 · Subir archivo</div>
+      <div class="import-step" id="step2tab">2 · Mapear columnas</div>
+      <div class="import-step" id="step3tab">3 · Confirmar</div>
+    </div>
+
+    <div id="importStep1">
+      <div class="download-tip">
+        <div style="font-size:26px;">📄</div>
+        <div style="flex:1;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:2px;">Descarga la plantilla de ejemplo</div>
+          <div style="font-size:11px;color:#0369a1;">nombre, apellido, cargo, empresa, email, teléfono, celular, website, linkedin, instagram, dirección</div>
+        </div>
+        <button class="btn btn-outline" style="font-size:12px;padding:7px 12px;flex-shrink:0;" onclick="downloadTemplate()">⬇ Plantilla</button>
+      </div>
+      <div class="upload-zone" id="csvUploadZone" style="padding:28px 18px;">
+        <input type="file" id="csvInput" accept=".csv,.xlsx,.xls" onchange="handleCSVUpload(this)">
+        <div class="upload-icon">📊</div>
+        <div class="upload-label">Arrastra tu archivo aquí</div>
+        <div class="upload-hint" style="margin-top:3px;">.csv · .xlsx · .xls</div>
+      </div>
+      <div id="csvFileInfo" style="display:none;margin-top:10px;padding:11px 14px;background:var(--paper);border-radius:9px;align-items:center;gap:11px;">
+        <span style="font-size:22px;">📋</span>
+        <div style="flex:1;"><div id="csvFileName" style="font-weight:600;font-size:13px;"></div><div id="csvRowCount" style="font-size:12px;color:var(--muted);margin-top:2px;"></div></div>
+        <button class="btn btn-outline" style="font-size:12px;padding:6px 12px;" onclick="resetCSV()">Cambiar</button>
+      </div>
+    </div>
+
+    <div id="importStep2" style="display:none;">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">Asigna cada columna al campo correcto:</div>
+      <div style="overflow-x:auto;"><table class="mapping-table"><thead><tr><th>Campo</th><th>Columna en archivo</th><th>Muestra</th></tr></thead><tbody id="mappingBody"></tbody></table></div>
+      <div style="display:flex;gap:9px;margin-top:18px;">
+        <button class="btn btn-outline" onclick="importGoToStep(1)">← Atrás</button>
+        <button class="btn btn-accent" onclick="importGoToStep(3)">Siguiente →</button>
+      </div>
+    </div>
+
+    <div id="importStep3" style="display:none;">
+      <div style="font-size:13px;font-weight:600;margin-bottom:7px;"><span id="previewCount">0</span> perfiles a importar:</div>
+      <div class="preview-table-wrap"><table class="preview-table"><thead id="previewThead"></thead><tbody id="previewTbody"></tbody></table></div>
+      <div class="import-progress" id="importProgressBox">
+        <div style="font-size:12px;color:var(--muted);">Guardando en Supabase… <span id="progressText">0/0</span></div>
+        <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
+      </div>
+      <div style="display:flex;gap:9px;margin-top:18px;">
+        <button class="btn btn-outline" onclick="importGoToStep(2)">← Atrás</button>
+        <button class="btn btn-success" id="importRunBtn" onclick="runImport()">✓ Importar y guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  SUPABASE INIT
+// ═══════════════════════════════════════════════════
+const SUPA_URL = 'https://ueuxvdawwbibrxhyawjg.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVldXh2ZGF3d2JpYnJ4aHlhd2pnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2NDMzNDYsImV4cCI6MjA4ODIxOTM0Nn0.mFWdN0sn2i5PhjJcqn0qimcBl6ca9gKnMKOk1CNQi-A';
+const { createClient } = supabase;
+const db = createClient(SUPA_URL, SUPA_KEY);
+
+// ═══════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════
+const state = {
+  template:'modern', color:'#e84f0a',
+  showPhoto:true, showLogo:true, showSocial:true, showBanner:true,
+  photoData:null, logoData:null, logoSize:80,
+  importedProfiles:[], csvHeaders:[], csvRows:[], fieldMapping:{},
+  currentUser:null, signatures:[]
+};
+
+// ═══════════════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════════════
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i)=>t.classList.toggle('active',(i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('loginForm').style.display    = tab==='login'    ? 'block':'none';
+  document.getElementById('registerForm').style.display = tab==='register' ? 'block':'none';
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPass').value;
+  const errEl = document.getElementById('loginError');
+  const btn   = document.getElementById('loginBtn');
+  errEl.style.display='none';
+  if (!email||!pass) { showAuthError(errEl,'Por favor ingresa email y contraseña.'); return; }
+  btn.disabled=true; btn.textContent='Iniciando sesión…';
+  const { data, error } = await db.auth.signInWithPassword({ email, password:pass });
+  btn.disabled=false; btn.textContent='Iniciar sesión';
+  if (error) { showAuthError(errEl, translateError(error.message)); return; }
+  enterApp(data.user);
+}
+
+async function doRegister() {
+  const name  = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass  = document.getElementById('regPass').value;
+  const errEl = document.getElementById('registerError');
+  const sucEl = document.getElementById('registerSuccess');
+  const btn   = document.getElementById('registerBtn');
+  errEl.style.display='none'; sucEl.style.display='none';
+  if (!name||!email||!pass) { showAuthError(errEl,'Por favor completa todos los campos.'); return; }
+  if (pass.length<6) { showAuthError(errEl,'La contraseña debe tener al menos 6 caracteres.'); return; }
+  btn.disabled=true; btn.textContent='Creando cuenta…';
+  const { data, error } = await db.auth.signUp({ email, password:pass, options:{ data:{ full_name:name } } });
+  btn.disabled=false; btn.textContent='Crear cuenta';
+  if (error) { showAuthError(errEl, translateError(error.message)); return; }
+  sucEl.textContent='✓ Cuenta creada. Ya puedes iniciar sesión.';
+  sucEl.style.display='block';
+  switchAuthTab('login');
+  document.getElementById('loginEmail').value=email;
+}
+
+async function doLogout() {
+  await db.auth.signOut();
+  state.currentUser=null;
+  document.getElementById('appScreen').classList.remove('active');
+  document.getElementById('loginScreen').classList.add('active');
+  showToast('Sesión cerrada');
+}
+
+function enterApp(user) {
+  state.currentUser = user;
+  document.getElementById('loginScreen').classList.remove('active');
+  document.getElementById('appScreen').classList.add('active');
+  const email = user.email;
+  document.getElementById('userEmailDisplay').textContent = email;
+  document.getElementById('userAvatar').textContent = email[0].toUpperCase();
+  renderPreview();
+  loadSignatures();
+}
+
+function showAuthError(el, msg) { el.textContent=msg; el.style.display='block'; }
+
+function translateError(msg) {
+  if (msg.includes('Invalid login')) return 'Email o contraseña incorrectos.';
+  if (msg.includes('already registered')) return 'Este email ya tiene una cuenta. Inicia sesión.';
+  if (msg.includes('Email not confirmed')) return 'Confirma tu email antes de iniciar sesión.';
+  if (msg.includes('Password should')) return 'La contraseña debe tener al menos 6 caracteres.';
+  return msg;
+}
+
+// Check existing session on load
+db.auth.getSession().then(({ data:{ session } }) => {
+  if (session) enterApp(session.user);
+});
+
+// ═══════════════════════════════════════════════════
+//  SUPABASE — SIGNATURES TABLE
+//  Run this SQL once in Supabase SQL Editor:
+/*
+create table if not exists signatures (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade,
+  sig_key text not null,
+  name text,
+  job_title text,
+  company text,
+  email text,
+  phone text,
+  mobile text,
+  website text,
+  address text,
+  linkedin text,
+  instagram text,
+  template text default 'modern',
+  color text default '#e84f0a',
+  logo_data text,
+  logo_size integer default 80,
+  photo_data text,
+  banner_text text,
+  banner_url text,
+  show_photo boolean default true,
+  show_logo boolean default true,
+  show_social boolean default true,
+  show_banner boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+alter table signatures enable row level security;
+create policy "Users manage own signatures" on signatures
+  for all using (auth.uid() = user_id);
+*/
+// ═══════════════════════════════════════════════════
+
+async function saveSignature() {
+  if (!state.currentUser) { showToast('Debes iniciar sesión','error'); return; }
+  showSaving(true);
+  const d = getData();
+  const payload = {
+    user_id: state.currentUser.id,
+    sig_key: d.sigId || 'firma-'+Date.now(),
+    name: `${d.firstName} ${d.lastName}`.trim(),
+    job_title: d.jobTitle, company: d.company,
+    email: d.email, phone: d.phone, mobile: d.mobile,
+    website: d.website, address: d.address,
+    linkedin: d.linkedin, instagram: d.instagram,
+    template: state.template, color: state.color,
+    logo_data: state.logoData, logo_size: state.logoSize,
+    photo_data: state.photoData,
+    banner_text: d.bannerText, banner_url: d.bannerUrl,
+    show_photo: state.showPhoto, show_logo: state.showLogo,
+    show_social: state.showSocial, show_banner: state.showBanner,
+    updated_at: new Date().toISOString()
+  };
+  const { error } = await db.from('signatures').upsert(payload, { onConflict:'user_id,sig_key' });
+  showSaving(false);
+  if (error) { showToast('Error al guardar: '+error.message,'error'); return; }
+  showToast('Firma guardada en Supabase ✓');
+  loadSignatures();
+}
+
+async function loadSignatures() {
+  if (!state.currentUser) return;
+  const { data, error } = await db.from('signatures').select('*').eq('user_id', state.currentUser.id).order('created_at',{ascending:false});
+  if (error) { showToast('Error cargando firmas','error'); return; }
+  state.signatures = data || [];
+  renderManageCards();
+}
+
+async function updateBannerDB(id, bannerText, bannerUrl) {
+  const { error } = await db.from('signatures').update({ banner_text:bannerText, banner_url:bannerUrl, updated_at:new Date().toISOString() }).eq('id',id);
+  if (error) { showToast('Error al actualizar','error'); return; }
+  showToast('Cintillo actualizado ⚡');
+  loadSignatures();
+}
+
+async function deleteSignature(id) {
+  if (!confirm('¿Eliminar esta firma? Esta acción no se puede deshacer.')) return;
+  const { error } = await db.from('signatures').delete().eq('id',id);
+  if (error) { showToast('Error al eliminar','error'); return; }
+  showToast('Firma eliminada');
+  loadSignatures();
+}
+
+// ═══════════════════════════════════════════════════
+//  NAV
+// ═══════════════════════════════════════════════════
+function switchView(view) {
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>t.classList.toggle('active',(i===0&&view==='builder')||(i===1&&view==='manage')));
+  document.getElementById('builderPanel').style.display  = view==='builder' ? 'block' : 'none';
+  document.getElementById('previewArea').style.display   = view==='builder' ? 'flex'  : 'none';
+  document.getElementById('manageView').style.display    = view==='manage'  ? 'block' : 'none';
+  document.getElementById('appBody').style.gridTemplateColumns = view==='builder' ? '420px 1fr' : '1fr';
+  if (view==='manage') loadSignatures();
+}
+
+// ═══════════════════════════════════════════════════
+//  TEMPLATE / COLOR / TOGGLES
+// ═══════════════════════════════════════════════════
+function selectTemplate(t,el){state.template=t;document.querySelectorAll('.template-card').forEach(c=>c.classList.remove('active'));el.classList.add('active');renderPreview();}
+function setColor(c,el){state.color=c;document.getElementById('customColor').value=c;if(el){document.querySelectorAll('.color-swatch').forEach(s=>s.classList.remove('active'));el.classList.add('active');}renderPreview();}
+function toggleOpt(key,el){state['show'+key]=!state['show'+key];el.classList.toggle('on');renderPreview();}
+function toggleBox(id){const b=document.getElementById(id);b.style.display=b.style.display==='block'?'none':'block';}
+
+// ═══════════════════════════════════════════════════
+//  LOGO / PHOTO
+// ═══════════════════════════════════════════════════
+function handleLogo(input){
+  if(!input.files[0])return;
+  const f=input.files[0],r=new FileReader();
+  r.onload=e=>{state.logoData=e.target.result;document.getElementById('logoImg').src=e.target.result;document.getElementById('logoFileName').textContent=f.name;document.getElementById('logoPreviewWrap').style.display='flex';document.getElementById('logoUploadZone').style.display='none';document.getElementById('logoSizeRow').style.display='flex';renderPreview();showToast('Logo cargado ✓');};
+  r.readAsDataURL(f);
+}
+function removeLogo(){state.logoData=null;document.getElementById('logoPreviewWrap').style.display='none';document.getElementById('logoUploadZone').style.display='block';document.getElementById('logoSizeRow').style.display='none';document.getElementById('logoInput').value='';renderPreview();}
+function handlePhoto(input){if(!input.files[0])return;const r=new FileReader();r.onload=e=>{state.photoData=e.target.result;document.getElementById('photoPreview').innerHTML=`<img src="${e.target.result}" alt="">`;renderPreview();};r.readAsDataURL(input.files[0]);}
+
+// ═══════════════════════════════════════════════════
+//  DATA / RENDER
+// ═══════════════════════════════════════════════════
+function v(id){return document.getElementById(id)?.value||'';}
+function getData(){return{firstName:v('firstName'),lastName:v('lastName'),jobTitle:v('jobTitle'),company:v('company'),email:v('email'),phone:v('phone'),mobile:v('mobile'),website:v('website'),address:v('address'),linkedin:v('linkedin'),instagram:v('instagram'),bannerText:v('bannerText'),bannerUrl:v('bannerUrl'),sigId:v('sigId')};}
+
+function renderPreview(){
+  const sz=parseInt(document.getElementById('logoSize')?.value||80);
+  document.getElementById('logoSizeVal').textContent=sz+'px';
+  state.logoSize=sz;
+  document.getElementById('previewCanvas').innerHTML=buildSig(getData(),state.template,state.color,state);
+}
+
+// ═══════════════════════════════════════════════════
+//  BUILD SIGNATURE HTML
+// ═══════════════════════════════════════════════════
+function buildSig(d,tpl,color,opts){
+  const name=`${d.firstName||''} ${d.lastName||''}`.trim();
+  const showPhoto=opts?.showPhoto??true,showLogo=opts?.showLogo??true,showSocial=opts?.showSocial??true,showBanner=opts?.showBanner??true;
+  const photoSrc=opts?.photoData||null,logoSrc=opts?.logoData||null,lsz=opts?.logoSize||80;
+
+  const logoHTML=(showLogo&&logoSrc)?`<div style="margin-bottom:8px;"><img src="${logoSrc}" height="${lsz}" style="max-height:${lsz}px;object-fit:contain;display:block;" alt="logo"></div>`:'';
+  const bannerInner=(showBanner&&d.bannerText)?`<table cellpadding="0" cellspacing="0" border="0" style="margin-top:10px;"><tr><td style="background:${color};padding:7px 16px;border-radius:5px;font-family:Arial,sans-serif;font-size:11px;font-weight:600;color:#fff;">${d.bannerText}</td></tr></table>`:'';
+  const bannerHTML=d.bannerUrl&&bannerInner?`<a href="${d.bannerUrl}" style="text-decoration:none;">${bannerInner}</a>`:bannerInner;
+  const s=[];
+  if(showSocial&&d.linkedin)s.push(`<a href="https://${d.linkedin.replace('https://','')}" style="color:${color};font-size:11px;font-family:Arial,sans-serif;text-decoration:none;margin-right:10px;">LinkedIn</a>`);
+  if(showSocial&&d.instagram)s.push(`<a href="https://instagram.com/${d.instagram.replace('@','')}" style="color:${color};font-size:11px;font-family:Arial,sans-serif;text-decoration:none;margin-right:10px;">Instagram</a>`);
+  const socialHTML=s.length?`<div style="margin-top:8px;">${s.join('')}</div>`:'';
+  const photoEl=(showPhoto&&photoSrc)?`<td valign="middle" style="padding-right:14px;"><img src="${photoSrc}" width="56" height="56" style="border-radius:50%;object-fit:cover;display:block;" alt="${name}"></td>`:'';
+
+  if(tpl==='modern')return`<table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,sans-serif;"><tr>${photoEl}<td valign="middle" style="padding-right:14px;border-right:2px solid ${color};">&nbsp;</td><td valign="middle" style="padding-left:14px;">${logoHTML}<div style="font-size:16px;font-weight:700;color:#111;">${name}</div><div style="font-size:12px;color:#666;margin-bottom:6px;">${d.jobTitle}${d.company?' · '+d.company:''}</div>${d.email?`<div style="font-size:11px;color:#444;margin-bottom:2px;">✉ <a href="mailto:${d.email}" style="color:${color};text-decoration:none;">${d.email}</a></div>`:''} ${d.phone?`<div style="font-size:11px;color:#444;margin-bottom:2px;">📞 ${d.phone}</div>`:''} ${d.mobile?`<div style="font-size:11px;color:#444;margin-bottom:2px;">📱 ${d.mobile}</div>`:''} ${d.website?`<div style="font-size:11px;color:#444;margin-bottom:2px;">🌐 <a href="https://${d.website.replace('https://','')}" style="color:${color};text-decoration:none;">${d.website}</a></div>`:''} ${d.address?`<div style="font-size:11px;color:#444;margin-bottom:2px;">📍 ${d.address}</div>`:''} ${socialHTML}${bannerHTML}</td></tr></table>`;
+
+  if(tpl==='exec')return`<table cellpadding="0" cellspacing="0" border="0"><tr><td style="border-left:3px solid ${color};padding-left:14px;">${logoHTML}<div style="font-family:Georgia,serif;font-size:17px;font-weight:700;color:#111;">${name}</div><div style="font-family:Georgia,serif;font-size:12px;color:#777;font-style:italic;margin-bottom:6px;">${d.jobTitle}</div><div style="font-family:Arial,sans-serif;font-size:12px;font-weight:600;color:#333;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">${d.company}</div>${d.email?`<div style="font-family:Arial,sans-serif;font-size:11px;color:#444;margin-bottom:2px;"><a href="mailto:${d.email}" style="color:${color};text-decoration:none;">${d.email}</a></div>`:''} ${d.phone?`<div style="font-family:Arial,sans-serif;font-size:11px;color:#444;margin-bottom:2px;">${d.phone}</div>`:''} ${d.mobile?`<div style="font-family:Arial,sans-serif;font-size:11px;color:#444;margin-bottom:2px;">${d.mobile}</div>`:''} ${d.website?`<div style="font-family:Arial,sans-serif;font-size:11px;color:#444;margin-bottom:2px;"><a href="https://${d.website.replace('https://','')}" style="color:${color};text-decoration:none;">${d.website}</a></div>`:''} ${socialHTML}${bannerHTML}</td></tr></table>`;
+
+  return`<table cellpadding="0" cellspacing="0" border="0"><tr><td>${logoHTML}<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;color:#111;margin-bottom:2px;">${name}</div><div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#888;margin-bottom:8px;">${d.jobTitle}${d.company?' — '+d.company:''}</div>${d.email?`<div style="font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#555;margin-bottom:2px;"><a href="mailto:${d.email}" style="color:${color};text-decoration:none;">${d.email}</a></div>`:''} ${d.phone?`<div style="font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#555;margin-bottom:2px;">${d.phone}</div>`:''} ${socialHTML}${bannerHTML}</td></tr></table>`;
+}
+
+// ═══════════════════════════════════════════════════
+//  CODE / ACTIONS
+// ═══════════════════════════════════════════════════
+function generateCode(){document.getElementById('codeBlock').textContent=buildSig(getData(),state.template,state.color,state).trim();document.getElementById('codeOutput').classList.add('visible');showToast('Código HTML generado ✓');}
+function copyCode(){navigator.clipboard.writeText(document.getElementById('codeBlock').textContent).then(()=>showToast('Código copiado ✓'));}
+
+// ═══════════════════════════════════════════════════
+//  MANAGE CARDS
+// ═══════════════════════════════════════════════════
+function renderManageCards(){
+  const c=document.getElementById('sigCardContainer');
+  const e=document.getElementById('manageEmpty');
+  const sigs=state.signatures;
+  if(!sigs.length){c.innerHTML='';e.style.display='block';updateStats([]);return;}
+  e.style.display='none'; updateStats(sigs);
+  c.innerHTML=sigs.map((sig,i)=>`
+    <div class="sig-card">
+      <div class="sig-card-header">
+        <div>
+          <div class="sig-card-name">${sig.name||'Sin nombre'}</div>
+          <div class="sig-card-meta">${sig.job_title||''}${sig.company?' · '+sig.company:''} — ${new Date(sig.created_at).toLocaleDateString('es-PR')}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span class="badge badge-active">Activa</span>
+          ${sig.banner_text?'<span class="badge badge-promo">Con promo</span>':''}
+          <button class="btn btn-outline" style="font-size:11px;padding:5px 10px;" onclick="loadSigIntoEditor(${i})">✏️ Editar</button>
+          <button class="btn btn-danger" style="font-size:11px;padding:5px 10px;" onclick="deleteSignature('${sig.id}')">🗑</button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">ID: <code style="background:var(--paper);padding:2px 6px;border-radius:4px;">${sig.sig_key}</code></div>
+      <div class="banner-edit-area">
+        <div style="font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:9px;">✦ Cintillo Promocional</div>
+        <div class="banner-row">
+          <input type="text" id="be_${i}" value="${sig.banner_text||''}" placeholder="Texto de la promo…">
+          <input type="text" id="bu_${i}" value="${sig.banner_url||''}" placeholder="URL (opcional)" style="max-width:170px;">
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button class="btn btn-accent" style="font-size:12px;padding:7px 14px;" onclick="updateBannerDB('${sig.id}',document.getElementById('be_${i}').value,document.getElementById('bu_${i}').value)">⚡ Actualizar</button>
+          <button class="btn btn-outline" style="font-size:12px;padding:7px 14px;" onclick="updateBannerDB('${sig.id}','','')">Quitar banner</button>
+          <button class="btn btn-outline" style="font-size:12px;padding:7px 14px;" onclick="togglePreviewSig(${i},'${sig.id}')">👁 Preview</button>
+        </div>
+        <div id="pm_${i}" style="margin-top:10px;display:none;padding:14px;background:white;border-radius:8px;border:1px solid var(--border);"></div>
+      </div>
+    </div>`).join('');
+}
+
+function updateStats(sigs){
+  document.getElementById('statTotal').textContent=sigs.length;
+  document.getElementById('statPromo').textContent=sigs.filter(s=>s.banner_text).length;
+  const tpls=new Set(sigs.map(s=>s.template));
+  document.getElementById('statTemplates').textContent=tpls.size;
+  const today=new Date().toDateString();
+  document.getElementById('statToday').textContent=sigs.filter(s=>new Date(s.created_at).toDateString()===today).length;
+}
+
+function togglePreviewSig(i,sigId){
+  const box=document.getElementById(`pm_${i}`);
+  box.style.display=box.style.display==='none'?'block':'none';
+  if(box.style.display==='block'){
+    const sig=state.signatures[i];
+    box.innerHTML=buildSig({firstName:sig.name||'',lastName:'',jobTitle:sig.job_title,company:sig.company,email:sig.email,phone:sig.phone,mobile:sig.mobile,website:sig.website,address:sig.address,linkedin:sig.linkedin,instagram:sig.instagram,bannerText:sig.banner_text,bannerUrl:sig.banner_url},sig.template,sig.color,{showPhoto:false,showLogo:!!sig.logo_data,showSocial:true,showBanner:!!sig.banner_text,photoData:null,logoData:sig.logo_data,logoSize:sig.logo_size||80});
+  }
+}
+
+function loadSigIntoEditor(i){
+  const sig=state.signatures[i];
+  const parts=(sig.name||'').split(' ');
+  const set=(id,val)=>{const el=document.getElementById(id);if(el)el.value=val||'';};
+  set('firstName',parts[0]||''); set('lastName',parts.slice(1).join(' ')||'');
+  set('jobTitle',sig.job_title); set('company',sig.company);
+  set('email',sig.email); set('phone',sig.phone); set('mobile',sig.mobile);
+  set('website',sig.website); set('address',sig.address);
+  set('linkedin',sig.linkedin); set('instagram',sig.instagram);
+  set('bannerText',sig.banner_text); set('bannerUrl',sig.banner_url);
+  set('sigId',sig.sig_key);
+  state.template=sig.template||'modern'; state.color=sig.color||'#e84f0a';
+  state.logoData=sig.logo_data||null; state.logoSize=sig.logo_size||80;
+  state.photoData=sig.photo_data||null;
+  state.showBanner=sig.show_banner??true; state.showLogo=sig.show_logo??true;
+  state.showPhoto=sig.show_photo??true; state.showSocial=sig.show_social??true;
+  ['Photo','Logo','Social','Banner'].forEach(k=>{
+    const el=document.getElementById('toggle'+k);
+    if(el){el.classList.toggle('on',state['show'+k]);}
+  });
+  document.querySelectorAll('.template-card').forEach((c,ci)=>{c.classList.toggle('active',['modern','exec','minimal'][ci]===sig.template);});
+  if(state.logoData){document.getElementById('logoImg').src=state.logoData;document.getElementById('logoPreviewWrap').style.display='flex';document.getElementById('logoUploadZone').style.display='none';document.getElementById('logoSizeRow').style.display='flex';document.getElementById('logoSize').value=state.logoSize;}
+  if(state.photoData)document.getElementById('photoPreview').innerHTML=`<img src="${state.photoData}" alt="">`;
+  renderPreview();
+  switchView('builder');
+  showToast('Firma cargada en el editor ✓');
+}
+
+// ═══════════════════════════════════════════════════
+//  SAVING INDICATOR
+// ═══════════════════════════════════════════════════
+function showSaving(on){document.getElementById('savingBadge').style.opacity=on?'1':'0';}
+
+// ═══════════════════════════════════════════════════
+//  IMPORT MODAL
+// ═══════════════════════════════════════════════════
+const FIELDS=[{key:'firstName',label:'Nombre'},{key:'lastName',label:'Apellido'},{key:'jobTitle',label:'Cargo'},{key:'company',label:'Empresa'},{key:'email',label:'Email'},{key:'phone',label:'Teléfono'},{key:'mobile',label:'Celular'},{key:'website',label:'Sitio Web'},{key:'linkedin',label:'LinkedIn'},{key:'instagram',label:'Instagram'},{key:'address',label:'Dirección'}];
+
+function openImportModal(){document.getElementById('importModal').classList.add('open');}
+function closeImportModal(){document.getElementById('importModal').classList.remove('open');}
+
+function importGoToStep(n){
+  [1,2,3].forEach(s=>{document.getElementById(`importStep${s}`).style.display=s===n?'block':'none';const t=document.getElementById(`step${s}tab`);t.className='import-step'+(s===n?' active':(s<n?' done':''));});
+  if(n===2)buildMappingTable();if(n===3)buildPreviewTable();
+}
+function resetCSV(){state.csvHeaders=[];state.csvRows=[];document.getElementById('csvFileInfo').style.display='none';document.getElementById('csvUploadZone').style.display='block';document.getElementById('csvInput').value='';importGoToStep(1);}
+
+function handleCSVUpload(input){
+  if(!input.files[0])return;
+  const file=input.files[0],ext=file.name.split('.').pop().toLowerCase(),reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      let rows=[];
+      if(ext==='csv'){rows=parseCSV(e.target.result);}
+      else{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});}
+      if(rows.length<2){showToast('Archivo vacío','error');return;}
+      state.csvHeaders=rows[0].map(h=>String(h).trim());
+      state.csvRows=rows.slice(1).filter(r=>r.some(c=>String(c).trim()));
+      state.fieldMapping={};
+      FIELDS.forEach(f=>{const i=state.csvHeaders.findIndex(h=>h.toLowerCase().replace(/\s/g,'').includes(f.key.toLowerCase())||h.toLowerCase().includes(f.label.toLowerCase()));if(i>=0)state.fieldMapping[f.key]=i;});
+      document.getElementById('csvUploadZone').style.display='none';
+      const info=document.getElementById('csvFileInfo');info.style.display='flex';
+      document.getElementById('csvFileName').textContent=file.name;
+      document.getElementById('csvRowCount').textContent=`${state.csvRows.length} perfiles · ${state.csvHeaders.length} columnas`;
+      importGoToStep(2);
+    }catch(err){showToast('Error al leer el archivo','error');console.error(err);}
+  };
+  if(ext==='csv')reader.readAsText(file);else reader.readAsArrayBuffer(file);
+}
+
+function parseCSV(text){return text.split(/\r?\n/).filter(l=>l.trim()).map(line=>{const row=[];let inQ=false,cell='';for(const c of line){if(c==='"')inQ=!inQ;else if(c===','&&!inQ){row.push(cell.trim());cell='';}else cell+=c;}row.push(cell.trim());return row;});}
+
+function buildMappingTable(){document.getElementById('mappingBody').innerHTML=FIELDS.map(f=>{const cur=state.fieldMapping[f.key]!==undefined?state.fieldMapping[f.key]:-1;const opts=`<option value="-1">— No mapear —</option>`+state.csvHeaders.map((h,i)=>`<option value="${i}"${cur===i?' selected':''}>${h}</option>`).join('');const prev=cur>=0&&state.csvRows[0]?String(state.csvRows[0][cur]||'').substring(0,28):'—';return`<tr><td><strong>${f.label}</strong></td><td><select onchange="state.fieldMapping['${f.key}']=this.value==='-1'?undefined:parseInt(this.value);buildMappingTable()">${opts}</select></td><td style="color:var(--muted);font-style:italic;">${prev}</td></tr>`;}).join('');}
+
+function buildPreviewTable(){const mapped=FIELDS.filter(f=>state.fieldMapping[f.key]!==undefined);document.getElementById('previewCount').textContent=state.csvRows.length;document.getElementById('previewThead').innerHTML=`<tr>${mapped.map(f=>`<th>${f.label}</th>`).join('')}</tr>`;document.getElementById('previewTbody').innerHTML=state.csvRows.slice(0,5).map(row=>`<tr>${mapped.map(f=>`<td>${String(row[state.fieldMapping[f.key]]||'<span style="color:#ccc">—</span>')}</td>`).join('')}</tr>`).join('');}
+
+async function runImport(){
+  const total=state.csvRows.length;
+  if(!total){showToast('No hay perfiles','error');return;}
+  if(!state.currentUser){showToast('Debes iniciar sesión','error');return;}
+  const btn=document.getElementById('importRunBtn');btn.disabled=true;
+  document.getElementById('importProgressBox').style.display='block';
+  const bar=document.getElementById('progressBar'),lbl=document.getElementById('progressText');
+  const newProfiles=[];
+
+  for(let i=0;i<total;i++){
+    const row=state.csvRows[i];
+    const p={bannerText:v('bannerText'),bannerUrl:v('bannerUrl')};
+    FIELDS.forEach(f=>{p[f.key]=state.fieldMapping[f.key]!==undefined?String(row[state.fieldMapping[f.key]]||'').trim():'';});
+    p.sigId=`firma-${(p.firstName+p.lastName).toLowerCase().replace(/\s+/g,'-')||i}-${i}`;
+    newProfiles.push(p);
+    const payload={user_id:state.currentUser.id,sig_key:p.sigId,name:`${p.firstName} ${p.lastName}`.trim(),job_title:p.jobTitle,company:p.company,email:p.email,phone:p.phone,mobile:p.mobile,website:p.website,address:p.address,linkedin:p.linkedin,instagram:p.instagram,template:state.template,color:state.color,logo_data:state.logoData,logo_size:state.logoSize,banner_text:p.bannerText,banner_url:p.bannerUrl,show_photo:true,show_logo:!!state.logoData,show_social:true,show_banner:!!p.bannerText};
+    await db.from('signatures').upsert(payload,{onConflict:'user_id,sig_key'});
+    bar.style.width=Math.round(((i+1)/total)*100)+'%';
+    lbl.textContent=`${i+1}/${total}`;
+    if(i%5===0)await new Promise(r=>setTimeout(r,10));
+  }
+
+  state.importedProfiles=[...state.importedProfiles,...newProfiles];
+  setTimeout(()=>{closeImportModal();renderImportedChips();showToast(`${total} perfiles importados y guardados ✓`);btn.disabled=false;document.getElementById('importProgressBox').style.display='none';bar.style.width='0%';importGoToStep(1);resetCSV();loadSignatures();},400);
+}
+
+function renderImportedChips(){if(!state.importedProfiles.length)return;document.getElementById('importedChipsArea').style.display='block';document.getElementById('importedChips').innerHTML=state.importedProfiles.map((p,i)=>`<div class="imported-chip" onclick="loadProfile(${i})"><span class="chip-dot"></span>${p.firstName} ${p.lastName}${p.jobTitle?` <span style="color:var(--muted)">· ${p.jobTitle}</span>`:''}</div>`).join('');}
+function loadProfile(i){const p=state.importedProfiles[i];['firstName','lastName','jobTitle','company','email','phone','mobile','website','address','linkedin','instagram'].forEach(f=>{const el=document.getElementById(f);if(el)el.value=p[f]||'';});if(p.bannerText)document.getElementById('bannerText').value=p.bannerText;renderPreview();showToast(`Perfil de ${p.firstName} cargado ✓`);}
+
+function downloadTemplate(){const csv=[['nombre','apellido','cargo','empresa','email','telefono','celular','website','linkedin','instagram','direccion'],['Ana','García','Directora de Marketing','Acme Corp','ana@acmecorp.com','+1 787 555-0123','','www.acmecorp.com','linkedin.com/in/anagarcia','@acmecorp','San Juan, PR 00901'],['Carlos','Pérez','Gerente de Ventas','Acme Corp','carlos@acmecorp.com','+1 787 555-0456','','www.acmecorp.com','','','San Juan, PR 00901']].map(r=>r.join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='signforge-plantilla.csv';a.click();showToast('Plantilla descargada ✓');}
+
+// ═══════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════
+function showToast(msg,type=''){const t=document.getElementById('toast');document.getElementById('toastMsg').textContent=msg;t.className='toast'+(type?' '+type:'');t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);}
+
+document.getElementById('importModal').addEventListener('click',e=>{if(e.target===document.getElementById('importModal'))closeImportModal();});
+
+renderPreview();
+</script>
+
+<!-- ═══════════════════════════════════════════════
+  SQL PARA EJECUTAR EN SUPABASE (una sola vez)
+  Ve a: supabase.com → Tu proyecto → SQL Editor → New query
+  Pega y ejecuta el siguiente código:
+
+create table if not exists signatures (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade,
+  sig_key text not null,
+  name text, job_title text, company text,
+  email text, phone text, mobile text,
+  website text, address text,
+  linkedin text, instagram text,
+  template text default 'modern',
+  color text default '#e84f0a',
+  logo_data text, logo_size integer default 80,
+  photo_data text,
+  banner_text text, banner_url text,
+  show_photo boolean default true,
+  show_logo boolean default true,
+  show_social boolean default true,
+  show_banner boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  unique(user_id, sig_key)
+);
+alter table signatures enable row level security;
+create policy "Users manage own signatures" on signatures
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+═══════════════════════════════════════════════ -->
+
+</body>
+</html>
